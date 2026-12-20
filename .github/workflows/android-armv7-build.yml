@@ -1,4 +1,4 @@
-name: Android armeabi-v7a (signed)
+name: Android armv7 build
 
 on:
   workflow_dispatch:
@@ -64,12 +64,18 @@ jobs:
         run: |
           APK=$(find Android/app/build/outputs/apk/release -name '*.apk' | head -1)
           test -n "$APK" || { echo "ERREUR : APK introuvable"; exit 1; }
+
+          # ABI : seule lib/armeabi-v7a/ doit être présente
           LIBS=$(jar tf "$APK" | grep '^lib/' || true)
           echo "$LIBS" | grep -q '^lib/armeabi-v7a/' || { echo "ERREUR : pas de lib armeabi-v7a"; exit 1; }
           if echo "$LIBS" | grep -v '^lib/armeabi-v7a/' | grep -q .; then
             echo "ERREUR : libs d'autres ABI présentes dans l'APK"; exit 1
           fi
-          jar tf "$APK" | grep -Eq '^META-INF/[^/]+\.(RSA|DSA|EC)$' || { echo "ERREUR : APK non signée"; exit 1; }
+
+          # Signature : apksigner gère v1/v2/v3 (une APK minSdk 24 peut n'avoir aucun fichier META-INF/*.RSA)
+          APKSIGNER=$(find "$ANDROID_SDK_ROOT/build-tools" -name apksigner | sort | tail -1)
+          test -n "$APKSIGNER" || { echo "ERREUR : apksigner introuvable"; exit 1; }
+          "$APKSIGNER" verify --print-certs "$APK" || { echo "ERREUR : APK non signée ou signature invalide"; exit 1; }
 
       - name: Prepare APK artifact
         run: |
