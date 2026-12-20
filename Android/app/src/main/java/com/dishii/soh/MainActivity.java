@@ -72,6 +72,7 @@ public class MainActivity extends SDLActivity{
     private static final String PREF_TOUCH_CONTROLS_HIDDEN = "controlsVisible";
     private static final String PREF_TOUCH_FACE_BUTTON_LAYOUT = "touchFaceButtonLayout";
     private static final String PREF_TOUCH_LEFT_STICK_FLOATING = "touchLeftStickFloating";
+    private static final String PREF_TOUCH_OPACITY = "touchControlsOpacity";
     private static final int TOUCH_FACE_BUTTON_LAYOUT_ABXY = 0;
     private static final int TOUCH_FACE_BUTTON_LAYOUT_BAYX = 1;
     private static final int TOUCH_FACE_BUTTON_LAYOUT_GAMECUBE = 2;
@@ -103,6 +104,20 @@ public class MainActivity extends SDLActivity{
 
         setupControllerOverlay();
         attachController();
+
+        // ROM importée depuis le lanceur : on la transmet au flux d'extraction natif une fois le setup terminé
+        String pendingRomPath = getIntent().getStringExtra(LauncherActivity.EXTRA_ROM_PATH);
+        if (pendingRomPath != null) {
+            Executors.newSingleThreadExecutor().execute(() -> {
+                try {
+                    setupLatch.await();
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    return;
+                }
+                nativeHandleSelectedFile(pendingRomPath);
+            });
+        }
 
         Log.i("SoH", "onCreate complete");
     }
@@ -1114,6 +1129,8 @@ public class MainActivity extends SDLActivity{
 
         boolean touchControlsDisabled = preferences.getBoolean(PREF_TOUCH_CONTROLS_DISABLED, false);
         overlayView.setVisibility(touchControlsDisabled ? View.GONE : View.VISIBLE);
+        // Opacité réglée depuis le lanceur (20 à 100 %)
+        overlayView.setAlpha(preferences.getInt(PREF_TOUCH_OPACITY, 100) / 100f);
 
         if (buttonGroup != null) {
             boolean controlsHidden = preferences.getBoolean(PREF_TOUCH_CONTROLS_HIDDEN, false);

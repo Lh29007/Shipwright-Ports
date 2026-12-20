@@ -175,6 +175,15 @@ add_compile_definitions(CONTROLLERBUTTONS_T=uint32_t)
 ################################################################################
 # Sub-projects
 ################################################################################
+# Android 32 bits (armeabi-v7a) : l'ABI est choisie par Gradle (abiFilters dans
+# Android/app/build.gradle). NEON est passé par -DANDROID_ARM_NEON=ON.
+if(CMAKE_SYSTEM_NAME STREQUAL "Android" AND ANDROID_ABI STREQUAL "armeabi-v7a")
+    message(STATUS "Android : build 32 bits armeabi-v7a")
+    if(NOT ANDROID_ARM_NEON)
+        message(WARNING "ANDROID_ARM_NEON est désactivé pour armeabi-v7a : le code SIMD peut échouer à la compilation")
+    endif()
+endif()
+
 # libpng is not in the Android NDK sysroot; build it from source for Android
 # so that ZAPDTR/ZAPD/CMakeLists.txt's find_package(PNG REQUIRED) succeeds.
 if(CMAKE_SYSTEM_NAME STREQUAL "Android")

@@ -1,0 +1,86 @@
+name: Android armeabi-v7a (signed)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    container:
+      image: djvdw7f2ro/android-builder-soh:v1.0.4
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Write local.properties
+        run: |
+          echo "sdk.dir=${ANDROID_SDK_ROOT}" > Android/local.properties
+          echo "ndk.dir=${ANDROID_NDK_HOME}" >> Android/local.properties
+
+      - name: Install host build dependencies
+        run: |
+          apt-get update
+          apt-get install -y $(cat .github/workflows/apt-deps.txt)
+
+      - name: Generate soh.o2r
+        run: |
+          cmake -S . -B build-linux -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-linux --target GenerateSohOtr --parallel
+          cp soh/soh.o2r Android/app/src/main/assets/soh.o2r
+
+      - name: Decode keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          test -n "$KEYSTORE_BASE64" || { echo "ERREUR : secret KEYSTORE_BASE64 absent"; exit 1; }
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > Android/app/oot.jks
+          test -s Android/app/oot.jks
+
+      - name: Build signed release APK (armeabi-v7a)
+        env:
+          GIT_TAG: armv7-${{ github.run_number }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          cd Android && ./gradlew assembleRelease \
+            -PstoreFile=oot.jks \
+            -PstorePassword="$KEYSTORE_PASSWORD" \
+            -PkeyAlias="$KEY_ALIAS" \
+            -PkeyPassword="$KEY_PASSWORD"
+
+      - name: Verify APK is 32-bit only and signed
+        run: |
+          APK=$(find Android/app/build/outputs/apk/release -name '*.apk' | head -1)
+          test -n "$APK" || { echo "ERREUR : APK introuvable"; exit 1; }
+          LIBS=$(jar tf "$APK" | grep '^lib/' || true)
+          echo "$LIBS" | grep -q '^lib/armeabi-v7a/' || { echo "ERREUR : pas de lib armeabi-v7a"; exit 1; }
+          if echo "$LIBS" | grep -v '^lib/armeabi-v7a/' | grep -q .; then
+            echo "ERREUR : libs d'autres ABI présentes dans l'APK"; exit 1
+          fi
+          jar tf "$APK" | grep -Eq '^META-INF/[^/]+\.(RSA|DSA|EC)$' || { echo "ERREUR : APK non signée"; exit 1; }
+
+      - name: Prepare APK artifact
+        run: |
+          APK=$(find Android/app/build/outputs/apk/release -name '*.apk' | head -1)
+          cp "$APK" "soh-armeabi-v7a-${{ github.run_number }}.apk"
+          sha256sum "soh-armeabi-v7a-${{ github.run_number }}.apk" > "soh-armeabi-v7a-${{ github.run_number }}.apk.sha256"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: soh-armeabi-v7a-apk
+          path: |
+            soh-armeabi-v7a-${{ github.run_number }}.apk
+            soh-armeabi-v7a-${{ github.run_number }}.apk.sha256
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Remove keystore from workspace
+        if: always()
+        run: rm -f Android/app/oot.jks
