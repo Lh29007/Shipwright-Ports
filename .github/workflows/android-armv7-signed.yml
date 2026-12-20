@@ -2,6 +2,9 @@ name: Android armeabi-v7a (signed)
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - feature/android-launcher-armv7
 
 jobs:
   build:
