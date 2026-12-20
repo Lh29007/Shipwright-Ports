@@ -45,6 +45,7 @@ jobs:
           test -s Android/app/oot.jks
 
       - name: Build signed release APK (armeabi-v7a)
+        shell: bash
         env:
           GIT_TAG: armv7-${{ github.run_number }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
