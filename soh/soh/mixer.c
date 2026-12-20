@@ -688,6 +688,11 @@ static void aMixImplSSE2(uint16_t count, int16_t gain, uint16_t in_addr, uint16_
 #endif
 #if defined(__ARM_NEON)
 #include <arm_neon.h>
+#if !defined(__aarch64__)
+// vmull_high_* n'existent qu'en AArch64 (ARM64) : équivalents 32 bits (armeabi-v7a)
+#define vmull_high_n_s16(a, b) vmull_s16(vget_high_s16(a), vdup_n_s16(b))
+#define vmull_high_s16(a, b) vmull_s16(vget_high_s16(a), vget_high_s16(b))
+#endif
 static const int32_t x4000Arr[4] = { 0x4000, 0x4000, 0x4000, 0x4000 };
 void aMixImplNEON(uint16_t count, int16_t gain, uint16_t in_addr, uint16_t out_addr) {
     int nbytes = ROUND_UP_32(ROUND_DOWN_16(count << 4));

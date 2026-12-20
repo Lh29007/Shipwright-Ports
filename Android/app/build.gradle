@@ -2,6 +2,8 @@ def buildAsLibrary = project.hasProperty('BUILD_AS_LIBRARY');
 def buildAsApplication = !buildAsLibrary
 def androidAppVersionName = "9.2.3-android.14"
 def sohConfigFile = (project.findProperty('sohConfigFile') ?: "shipofharkinian.json").toString()
+// CI : -PuseCcache=true active ccache pour CMake (compilations répétées beaucoup plus rapides)
+def ccacheArgs = { project.hasProperty('useCcache') ? ["-DCMAKE_C_COMPILER_LAUNCHER=ccache", "-DCMAKE_CXX_COMPILER_LAUNCHER=ccache"] : [] }
 if (buildAsApplication) {
     apply plugin: 'com.android.application'
 }
@@ -54,7 +56,7 @@ android {
             externalNativeBuild {
                 cmake {
                     // Release : 32 bits uniquement (armeabi-v7a). NEON activé pour cette ABI.
-                    arguments "-DSDL_SHARED=ON", "-DANDROID_STL=c++_static", "-DHAVE_LD_VERSION_SCRIPT=OFF",'-DUSE_OPENGLES=ON', "-DBUILD_REMOTE_CONTROL=1", "-DANDROID_APP_VERSION_NAME=${androidAppVersionName}", "-DSOH_CONFIG_FILENAME=${sohConfigFile}", "-DANDROID_ARM_NEON=ON"
+                    arguments "-DSDL_SHARED=ON", "-DANDROID_STL=c++_static", "-DHAVE_LD_VERSION_SCRIPT=OFF",'-DUSE_OPENGLES=ON', "-DBUILD_REMOTE_CONTROL=1", "-DANDROID_APP_VERSION_NAME=${androidAppVersionName}", "-DSOH_CONFIG_FILENAME=${sohConfigFile}", "-DANDROID_ARM_NEON=ON", *ccacheArgs()
                     abiFilters 'armeabi-v7a'
                 }
             }

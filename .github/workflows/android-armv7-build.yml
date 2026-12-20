@@ -28,7 +28,25 @@ jobs:
       - name: Install host build dependencies
         run: |
           apt-get update
-          apt-get install -y $(cat .github/workflows/apt-deps.txt)
+          apt-get install -y $(cat .github/workflows/apt-deps.txt) ccache
+
+      - name: Restore ccache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ccache
+          key: ccache-armv7-${{ github.run_id }}
+          restore-keys: |
+            ccache-armv7-
+
+      - name: Restore Gradle cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-armv7-${{ hashFiles('Android/gradle/wrapper/gradle-wrapper.properties', 'Android/build.gradle', 'Android/app/build.gradle') }}
+          restore-keys: |
+            gradle-armv7-
 
       - name: Generate soh.o2r
         run: |
@@ -55,11 +73,16 @@ jobs:
           # Sortie complète du build (Gradle + CMake/ninja) écrite dans logs/ et uploadée en artifact
           mkdir -p "$GITHUB_WORKSPACE/logs"
           set -o pipefail
-          cd Android && ./gradlew assembleRelease --console=plain \
+          export CCACHE_DIR="$HOME/.cache/ccache" CCACHE_MAXSIZE=2G
+          cd Android && ./gradlew assembleRelease --console=plain -PuseCcache=true \
             -PstoreFile=oot.jks \
             -PstorePassword="$KEYSTORE_PASSWORD" \
             -PkeyAlias="$KEY_ALIAS" \
             -PkeyPassword="$KEY_PASSWORD" 2>&1 | tee "$GITHUB_WORKSPACE/logs/gradle-release.log"
+
+      - name: ccache statistics
+        if: always()
+        run: ccache -s || true
 
       - name: Verify APK is 32-bit only and signed
         run: |
